@@ -109,3 +109,6 @@ class HomePage:
         self.page.wait_for_timeout(1000)
         portal = self.page.frame_locator(self.search_frame_selector)
         return portal.locator(self.article_title_inside_card).count() == 0
+
+       
+      

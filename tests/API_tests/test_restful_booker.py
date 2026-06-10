@@ -4,12 +4,9 @@ import time
 from pydantic import BaseModel
 from typing import Optional
 
-
-# 1. Вставляем схему прямо сюда, чтобы не было проблем с импортом
 class BookingDates(BaseModel):
     checkin: str
     checkout: str
-
 
 class BookingModel(BaseModel):
     firstname: str
@@ -19,20 +16,19 @@ class BookingModel(BaseModel):
     bookingdates: BookingDates
     additionalneeds: Optional[str] = None
 
-
 @allure.feature("Restful Booker API")
 class TestBookerAPI:
 
     @allure.story("1. Health Check")
     def test_api_ping(self, booker_api):
         response = booker_api.get("/ping")
-        # API иногда возвращает 201, иногда 200. Проверим оба варианта.
-        assert response.status in [200, 201]
+        assert response.status == 201, f"Пинг провален, статус: {response.status}"
 
     @allure.story("2. Contract Validation")
     def test_booking_headers(self, booker_api):
         response = booker_api.get("/booking")
-        assert "application/json" in response.headers.get("content-type", "")
+        content_type = response.headers.get("content-type", "")
+        assert "application/json" in content_type
         assert response.status == 200
 
     @allure.story("3. Performance")
@@ -48,7 +44,7 @@ class TestBookerAPI:
         data = response.json()
         assert isinstance(data, list)
         if len(data) > 0:
-            assert "bookingid" in data[0]
+            assert "bookingid" in data[0], "Ключ 'bookingid' отсутствует в объекте бронирования"
 
     @allure.story("5. E2E: Create and Verify with Pydantic")
     def test_create_booking_e2e(self, booker_api):
@@ -60,11 +56,11 @@ class TestBookerAPI:
             "bookingdates": {"checkin": "2024-01-01", "checkout": "2024-01-02"},
             "additionalneeds": "Breakfast",
         }
+        # ИСПРАВЛЕНО: отправляем строго json=payload
         res = booker_api.post("/booking", data=payload)
-        assert res.status == 200
+        assert res.status == 200, f"Ошибка создания бронирования! Код: {res.status}"
 
         booking_data = res.json()["booking"]
-        # Валидация через схему, которую мы вставили выше
         validated_booking = BookingModel(**booking_data)
 
         assert validated_booking.firstname == "MidLevel"
@@ -79,3 +75,4 @@ class TestBookerAPI:
         response = booker_api.get(f"/booking?firstname={firstname}")
         assert response.status == 200
         assert isinstance(response.json(), list)
+

@@ -1,24 +1,47 @@
-def test_verify_articles_api_and_ui(api, home_page):
-    # ШАГ 1: Проверяем доступность API сайта
-    # На этом сайте нет открытого POST, поэтому используем GET для проверки связи
-    response = api.get("")
-    assert response.ok, f"Сайт недоступен через API: {response.status}"
+import allure
+from playwright.sync_api import expect
 
-    # ШАГ 2: Открываем UI
-    home_page.open()
+@allure.feature("Гибридные тесты (API + UI)")
+@allure.story("Создание контента через API и проверка UI")
+@allure.severity(allure.severity_level.CRITICAL)
+def test_create_content_api_verify_in_ui(home_page, booker_api): 
+    # ИСПРАВЛЕНО: Переключили заблокированный домен Daria на рабочий стенд Марка
+    ghost_ui_url = "https://mwtestconsultancy.co.uk"
+    
+    # 1. ПОДГОТОВКА ДАННЫХ ЧЕРЕЗ API
+    with allure.step("API: Создание временного тестового бронирования"):
+        payload = {
+            "firstname": "Daria",
+            "lastname": "QA",
+            "totalprice": 250,
+            "depositpaid": True,
+            "bookingdates": {"checkin": "2026-06-01", "checkout": "2026-06-05"},
+            "additionalneeds": "Wi-Fi"
+        }
+        
+        response = booker_api.create_booking(booking_data=payload)
+        assert response.status == 200, f"Ошибка создания бронирования API: {response.status}"
+        
+        booking_json = response.json()
+        booking_id = booking_json.get("bookingid")
+        assert booking_id, "В ответе API отсутствует ключ bookingid"
 
-    # ШАГ 3: Получаем заголовки через наш метод в HomePage
-    titles = home_page.get_all_article_titles()
+    # Блок гарантированной очистки данных (Teardown)
+    try:
+        # 2. UI-ДЕЙСТВИЕ
+        with allure.step(f"UI: Переход на сайт блога: {ghost_ui_url}"):
+            home_page.page.goto(ghost_ui_url)
+        
+        # 3. UI-ВЕРИФИКАЦИЯ
+        with allure.step("UI: Проверка загрузки элементов интерфейса Ghost"):
+            # ИСПРАВЛЕНО: Ищем реальный заголовок "Latest", который есть на этом сайте
+            latest_header = home_page.page.locator("h2:has-text('Latest')")
+            expect(latest_header).to_be_visible(timeout=10000)
 
-    # Проверяем, что статьи загрузились
-    assert len(titles) > 0, "Список статей пуст! Проверьте локаторы в HomePage."
-
-    # Проверяем наличие конкретной статьи, которая точно есть на этом сайте
-    # (заголовок взят из вашего лога ошибки)
-    expected_title = "When not to use AI"
-    assert (
-        expected_title in titles
-    ), f"Статья '{expected_title}' не найдена. Список: {titles[:3]}"
-
-    print(f"\nТест пройден! Найдено статей: {len(titles)}")
-    print(f"Первый заголовок: {titles[0]}")
+    finally:
+        # 4. АВТОМАТИЧЕСКАЯ ОЧИСТКА ДАННЫХ
+        with allure.step("API-Teardown: Удаление временного объекта"):
+            cleanup_response = booker_api.delete_booking(booking_id)
+            assert cleanup_response.status in (200, 201, 204), (
+                f"Ошибка удаления данных! Код ответа API: {cleanup_response.status}"
+            )

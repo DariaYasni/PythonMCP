@@ -6,24 +6,17 @@
         ]
     },
     {
-        "name": "Infrastructure issues (Timeouts)",
+        "name": "Infrastructure issues",
         "matchedStatuses": [
             "broken"
         ],
         "messageRegex": ".*timeout.*"
     },
     {
-        "name": "Product defects (Assertion errors)",
+        "name": "Assertion errors",
         "matchedStatuses": [
             "failed"
         ],
         "messageRegex": ".*AssertionError.*"
-    },
-    {
-        "name": "Test data issues",
-        "matchedStatuses": [
-            "broken"
-        ],
-        "messageRegex": ".*not found.*"
     }
 ]
